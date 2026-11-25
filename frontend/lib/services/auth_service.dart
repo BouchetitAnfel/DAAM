@@ -23,8 +23,13 @@ class AuthService {
         'password': password,
       });
       final data = response.data as Map<String, dynamic>;
+      // Le backend peut renvoyer soit { token, user: {...} },
+      // soit tout "à plat" : { id, name, role, token }. On accepte les deux.
+      final userJson = data['user'] is Map
+          ? Map<String, dynamic>.from(data['user'] as Map)
+          : data;
       return AuthResult(
-        user: AppUser.fromJson(data['user'] as Map<String, dynamic>),
+        user: AppUser.fromJson(userJson, fallbackEmail: email),
         token: data['token'] as String,
       );
     } on DioException catch (e) {
@@ -48,7 +53,10 @@ class AuthService {
         'role': role,
       });
       final data = response.data as Map<String, dynamic>;
-      return AppUser.fromJson(data['user'] as Map<String, dynamic>);
+      final userJson = data['user'] is Map
+          ? Map<String, dynamic>.from(data['user'] as Map)
+          : data;
+      return AppUser.fromJson(userJson, fallbackEmail: email);
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

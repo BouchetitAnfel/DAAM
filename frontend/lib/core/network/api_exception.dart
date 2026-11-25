@@ -10,8 +10,12 @@ class ApiException implements Exception {
 
   factory ApiException.fromDioException(DioException e) {
     final data = e.response?.data;
-    if (data is Map && data['error'] is String) {
-      return ApiException(data['error'] as String, statusCode: e.response?.statusCode);
+    if (data is Map) {
+      // Selon la route, le backend utilise "error" ou "message".
+      final msg = data['error'] ?? data['message'];
+      if (msg is String) {
+        return ApiException(msg, statusCode: e.response?.statusCode);
+      }
     }
 
     switch (e.type) {

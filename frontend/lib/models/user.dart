@@ -16,11 +16,13 @@ class AppUser {
   bool get isPharmacist => role == 'pharmacist';
   bool get isClient => role == 'client';
 
-  factory AppUser.fromJson(Map<String, dynamic> json) {
+  /// [fallbackEmail] sert quand le backend ne renvoie pas l'email
+  /// (certaines versions de routes/auth.js renvoient seulement { id, name, role, token }).
+  factory AppUser.fromJson(Map<String, dynamic> json, {String fallbackEmail = ''}) {
     return AppUser(
-      id: json['id'] as int,
-      name: json['name'] as String,
-      email: json['email'] as String,
+      id: (json['id'] as num).toInt(),
+      name: (json['name'] ?? '') as String,
+      email: (json['email'] ?? fallbackEmail) as String,
       role: json['role'] as String,
     );
   }
