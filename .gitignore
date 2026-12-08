@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# secrets: never in git
+.env
+certs/*.pem
+certs/*.key
+
+# user uploaded files (personal data, not source code)
+uploads/
+public/uploads/
+
+# logs / OS
+*.log
+.DS_Store
+Thumbs.db
+old_version_backup/
