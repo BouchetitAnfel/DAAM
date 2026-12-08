@@ -7,16 +7,15 @@ const { verifyToken } = require('../middleware/auth');
 
 const router = express.Router();
 
-const MAX_LINES = 50;       // max different products per order
-const MAX_QTY = 100;        // max units of one product per order
+const MAX_LINES = 50;
+const MAX_QTY = 100;
 
-// Reads the cart sent by the app. ONLY product ids and quantities are taken:
-// prices always come from the database (a modified app could send price: 0).
+
 function readCart(items) {
     if (!Array.isArray(items) || items.length === 0) throw new HttpError(400, 'Cart cannot be empty.');
     if (items.length > MAX_LINES) throw new HttpError(400, `At most ${MAX_LINES} different products per order.`);
 
-    const merged = new Map(); // same product twice -> one line
+    const merged = new Map();
     for (const item of items) {
         if (!item || typeof item !== 'object') throw new HttpError(400, 'Invalid cart item.');
         const productId = v.id(item.product_id, 'product_id');
@@ -26,31 +25,28 @@ function readCart(items) {
     for (const qty of merged.values()) {
         if (qty > MAX_QTY) throw new HttpError(400, `At most ${MAX_QTY} units of one product per order.`);
     }
-    // lock rows always in the same order (by id) -> two orders at once cannot deadlock
     return [...merged.entries()].sort((a, b) => a[0] - b[0]).map(([product_id, quantity]) => ({ product_id, quantity }));
 }
 
-// POST /api/orders  body: { items: [ { product_id, quantity } ] }
 router.post('/', verifyToken, asyncHandler(async (req, res) => {
     const items = readCart((req.body || {}).items);
 
     const conn = await db.getConnection();
     try {
-        // transaction: stock check + order + stock decrease happen all together or not at all
         await conn.beginTransaction();
 
         let total = 0;
         const lines = [];
         for (const item of items) {
             const [rows] = await conn.execute(
-                'SELECT name, price, quantity FROM products WHERE id = ? FOR UPDATE', // lock the row: no overselling
+                'SELECT name, price, quantity FROM products WHERE id = ? FOR UPDATE',
                 [item.product_id]
             );
             if (rows.length === 0) throw new HttpError(400, `Product ${item.product_id} not found.`);
             if (rows[0].quantity < item.quantity) throw new HttpError(409, `Not enough stock for "${rows[0].name}".`);
 
             const unitPrice = Number(rows[0].price);
-            total += Math.round(unitPrice * 100) * item.quantity; // in cents: no float rounding errors
+            total += Math.round(unitPrice * 100) * item.quantity;
             lines.push({ ...item, unit_price: unitPrice });
         }
 
@@ -99,7 +95,6 @@ async function loadItems(orderIds) {
     return byOrder;
 }
 
-// GET /api/orders -> MY orders only (the user id comes from the session, never from the URL)
 router.get('/', verifyToken, asyncHandler(async (req, res) => {
     const [orders] = await db.execute(
         'SELECT id, total_price, status, order_date FROM orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 100',
@@ -109,8 +104,7 @@ router.get('/', verifyToken, asyncHandler(async (req, res) => {
     res.json(orders.map((o) => ({ ...o, items: items.get(o.id) || [] })));
 }));
 
-// GET /api/orders/:id -> one of MY orders.
-// "AND user_id = ?" blocks IDOR: changing the number in the URL to read someone else's order.
+
 router.get('/:id', verifyToken, asyncHandler(async (req, res) => {
     const id = v.id(req.params.id);
     const [orders] = await db.execute(

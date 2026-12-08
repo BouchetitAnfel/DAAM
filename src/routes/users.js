@@ -9,8 +9,7 @@ const { avatarUpload, deleteUpload } = require('../middleware/upload');
 
 const router = express.Router();
 
-// Only these columns ever leave the server. password_hash, failed_login_count,
-// locked_until... are never sent, even by mistake.
+
 const PUBLIC_FIELDS = 'id, name, email, role, address, latitude, longitude, profile_picture';
 
 async function getProfile(userId) {
@@ -19,14 +18,11 @@ async function getProfile(userId) {
     return rows[0];
 }
 
-// GET /api/users/profile
 router.get('/profile', verifyToken, asyncHandler(async (req, res) => {
     res.json(await getProfile(req.user.id));
 }));
 
-// PUT /api/users/profile  body: any of { name, address, latitude, longitude, password + current_password }
-// Only the fields that are sent are changed. role and email can NOT be changed here
-// (mass-assignment protection: we pick allowed fields, we never copy req.body into SQL).
+
 router.put('/profile', verifyToken, asyncHandler(async (req, res) => {
     const body = req.body || {};
     const sets = [];
@@ -78,7 +74,6 @@ router.put('/profile', verifyToken, asyncHandler(async (req, res) => {
     await db.execute(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, values);
 
     if (passwordChanged) {
-        // a password change kicks out every other device (maybe the attacker's)
         await db.execute('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id <> ?', [req.user.id, req.user.sessionHash]);
     }
     await audit(req, 'user.profile_update', { entity: 'user', entityId: req.user.id, details: { changed } });
@@ -86,7 +81,6 @@ router.put('/profile', verifyToken, asyncHandler(async (req, res) => {
     res.json({ message: 'Profile updated successfully.', user: await getProfile(req.user.id) });
 }));
 
-// POST /api/users/avatar  (multipart/form-data, field "avatar")
 router.post('/avatar', verifyToken, avatarUpload, asyncHandler(async (req, res) => {
     const [rows] = await db.execute('SELECT profile_picture FROM users WHERE id = ?', [req.user.id]);
     const old = rows[0] && rows[0].profile_picture;

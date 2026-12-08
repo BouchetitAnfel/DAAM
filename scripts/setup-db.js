@@ -10,23 +10,23 @@ const adminConnection = require('./admin-connection');
 const DB_NAME = process.env.DB_NAME || 'pharma_db';
 const APP_USER = process.env.DB_USER;
 const APP_PASSWORD = process.env.DB_PASSWORD;
-const APP_HOSTS = ['localhost', '127.0.0.1', '::1']; // the API runs on the same machine only
+const APP_HOSTS = ['localhost', '127.0.0.1', '::1'];
 
 
 const GRANTS = {
     users: 'SELECT, INSERT, UPDATE (name, password_hash, address, latitude, longitude, profile_picture, failed_login_count, locked_until)',
     products: 'SELECT, INSERT, UPDATE, DELETE',
-    orders: 'SELECT, INSERT',               // orders are legal/financial records: no UPDATE/DELETE
+    orders: 'SELECT, INSERT',
     order_items: 'SELECT, INSERT',
     sessions: 'SELECT, INSERT, UPDATE, DELETE',
-    audit_logs: 'SELECT, INSERT',           // append-only: logs cannot be altered or erased
+    audit_logs: 'SELECT, INSERT',
 };
 
 async function main() {
     if (!APP_USER || !APP_PASSWORD) throw new Error('DB_USER and DB_PASSWORD must be set in .env');
     if (APP_USER === 'root') throw new Error('DB_USER must not be root: use a dedicated account');
 
-    // multipleStatements only here: this admin script runs whole .sql files
+
     const conn = await adminConnection({ multipleStatements: true });
 
     await conn.query(`CREATE TABLE IF NOT EXISTS schema_migrations (

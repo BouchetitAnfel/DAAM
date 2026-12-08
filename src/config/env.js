@@ -1,6 +1,3 @@
-// Loads and validates every setting from the .env file.
-// Secrets live ONLY in .env (never in the code, never in git).
-// The server refuses to start if a required secret is missing or too weak.
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env'), quiet: true });
 

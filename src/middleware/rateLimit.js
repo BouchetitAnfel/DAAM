@@ -7,7 +7,6 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 const message = (text) => ({ error: text, message: text });
 
-// every API route: 300 requests / 15 min / IP
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 300,
@@ -16,7 +15,6 @@ const apiLimiter = rateLimit({
     message: message('Too many requests. Please slow down.'),
 });
 
-// login: 10 attempts / 15 min per IP + email (the per-account lock in the DB comes on top)
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -26,7 +24,6 @@ const loginLimiter = rateLimit({
     message: message('Too many login attempts. Try again in 15 minutes.'),
 });
 
-// account creation: 5 / hour / IP
 const registerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     limit: 5,

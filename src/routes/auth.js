@@ -10,11 +10,7 @@ const { loginLimiter, registerLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
-// POST /api/auth/register
-// Public registration ALWAYS creates a "client".
-// Any "role" sent by the app is ignored: otherwise anyone could make themselves
-// a pharmacist and edit the whole store. Pharmacists are created by an admin:
-//   npm run create-pharmacist -- --name "..." --email "..."
+
 router.post('/register', registerLimiter, asyncHandler(async (req, res) => {
     const body = req.body || {};
     const name = v.str(body.name, 'Name', { min: 2, max: 100 });
@@ -37,7 +33,6 @@ router.post('/register', registerLimiter, asyncHandler(async (req, res) => {
     res.status(201).json({ ...user, token, expires_at: expiresAt });
 }));
 
-// POST /api/auth/login
 router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
     const body = req.body || {};
     if (typeof body.email !== 'string' || typeof body.password !== 'string' || !body.email || !body.password) {
@@ -58,7 +53,6 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
         throw new HttpError(429, `Account temporarily locked after too many failed attempts. Try again in ${env.auth.lockMinutes} minutes.`);
     }
 
-    // always run bcrypt (dummy hash if the user does not exist) -> same response time
     const ok = await password.verify(body.password, u ? u.password_hash : password.DUMMY_HASH);
 
     if (!u || !ok) {
@@ -73,11 +67,9 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
             );
             await audit(req, lock ? 'auth.account_locked' : 'auth.login_failed', { userId: u.id });
         }
-        // same message whether the email exists or not (no account enumeration)
         throw new HttpError(401, 'Invalid email or password.');
     }
 
-    // success: reset counters, silently upgrade old password hashes
     if (password.needsRehash(u.password_hash)) {
         await db.execute(
             'UPDATE users SET password_hash = ?, failed_login_count = 0, locked_until = NULL WHERE id = ?',
@@ -93,26 +85,22 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
     res.json({ ...user, token, expires_at: expiresAt });
 }));
 
-// GET /api/auth/me -> is my token still valid? (auto-login when the app starts)
 router.get('/me', verifyToken, (req, res) => {
     res.json({ id: req.user.id, name: req.user.name, role: req.user.role });
 });
 
-// POST /api/auth/logout -> revoke THIS session: the token is dead immediately
 router.post('/logout', verifyToken, asyncHandler(async (req, res) => {
     await db.execute('UPDATE sessions SET revoked = 1 WHERE id = ?', [req.user.sessionHash]);
     await audit(req, 'auth.logout');
     res.json({ message: 'Logged out successfully.' });
 }));
 
-// POST /api/auth/logout-all -> revoke every session of this user (lost/stolen phone)
 router.post('/logout-all', verifyToken, asyncHandler(async (req, res) => {
     await db.execute('UPDATE sessions SET revoked = 1 WHERE user_id = ?', [req.user.id]);
     await audit(req, 'auth.logout_all');
     res.json({ message: 'Logged out from all devices.' });
 }));
 
-// GET /api/auth/sessions -> my active devices
 router.get('/sessions', verifyToken, asyncHandler(async (req, res) => {
     const [rows] = await db.execute(
         `SELECT id, user_agent, ip_address, created_at, last_used_at, expires_at
@@ -123,7 +111,7 @@ router.get('/sessions', verifyToken, asyncHandler(async (req, res) => {
         [req.user.id, String(env.auth.idleMinutes)]
     );
     res.json(rows.map((s) => ({
-        id: s.id.slice(0, 12),          // short public id, never the full hash
+        id: s.id.slice(0, 12),
         current: s.id === req.user.sessionHash,
         user_agent: s.user_agent,
         ip_address: s.ip_address,
@@ -133,7 +121,6 @@ router.get('/sessions', verifyToken, asyncHandler(async (req, res) => {
     })));
 }));
 
-// DELETE /api/auth/sessions/:id -> log out one specific device
 router.delete('/sessions/:id', verifyToken, asyncHandler(async (req, res) => {
     const shortId = String(req.params.id);
     if (!/^[0-9a-f]{12}$/.test(shortId)) throw new HttpError(400, 'Invalid session id.');

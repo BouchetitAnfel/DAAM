@@ -45,7 +45,6 @@ async function main() {
     await checkDatabase();
     const server = createServer();
 
-    // slow-client protection (slowloris-style attacks)
     server.headersTimeout = 20000;
     server.requestTimeout = 30000;
 
@@ -58,7 +57,6 @@ async function main() {
     });
     startSessionCleanup();
 
-    // graceful shutdown: finish current requests, close DB connections
     const shutdown = () => {
         console.log('Shutting down...');
         server.close(() => db.end().finally(() => process.exit(0)));

@@ -25,7 +25,6 @@ function detectImageType(buf) {
     return null;
 }
 
-// middleware: parses the "avatar" field, validates it, saves it, sets req.savedFile
 function avatarUpload(req, res, next) {
     upload.single('avatar')(req, res, async (err) => {
         try {
@@ -53,7 +52,7 @@ function avatarUpload(req, res, next) {
 
 async function deleteUpload(url) {
     if (!url || !url.startsWith('/uploads/')) return;
-    const name = path.basename(url); // basename(): blocks "../../" path traversal
+    const name = path.basename(url);
     await fs.unlink(path.join(env.uploadDir, name)).catch(() => {});
 }
 

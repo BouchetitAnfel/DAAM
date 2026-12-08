@@ -26,7 +26,6 @@ async function createSession(user, req) {
         [sha256(sessionId), user.id, String(req.headers['user-agent'] || '').slice(0, 255), req.ip || null, expiresAt]
     );
 
-    // keep at most N active sessions per user: revoke the oldest ones
     await db.execute(
         `UPDATE sessions SET revoked = 1
          WHERE user_id = ? AND revoked = 0 AND id NOT IN (
@@ -64,7 +63,7 @@ async function verifyToken(req, res, next) {
         let payload;
         try {
             payload = jwt.verify(token, env.auth.jwtSecret, {
-                algorithms: ['HS256'],          // refuse "alg: none" and algorithm-swap attacks
+                algorithms: ['HS256'],
                 issuer: env.auth.jwtIssuer,
                 audience: env.auth.jwtAudience,
             });
@@ -85,7 +84,6 @@ async function verifyToken(req, res, next) {
             throw new HttpError(401, 'Session expired or logged out. Please log in again.');
         }
 
-        // sliding idle timeout (written at most once per minute to spare the DB)
         if (rows[0].stale) {
             await db.execute('UPDATE sessions SET last_used_at = NOW() WHERE id = ?', [sessionHash]);
         }
@@ -97,7 +95,6 @@ async function verifyToken(req, res, next) {
     }
 }
 
-// Role-based access control
 const requireRole = (...roles) => (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
         return next(new HttpError(403, 'You are not allowed to do this.'));

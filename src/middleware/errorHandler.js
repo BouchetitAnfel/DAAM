@@ -1,7 +1,6 @@
 const crypto = require('crypto');
 
-// Gives every request an id; it is sent back in the X-Request-Id header and
-// written in the server log, so a user's error report can be matched to the log line.
+
 function requestId(req, res, next) {
     req.id = crypto.randomUUID();
     res.setHeader('X-Request-Id', req.id);
@@ -12,12 +11,7 @@ function notFound(req, res) {
     res.status(404).json({ error: 'Route not found.', message: 'Route not found.' });
 }
 
-// Central error handler.
-// Expected errors (HttpError) -> their own message.
-// Anything else (SQL error, bug...) -> full details in the SERVER log only;
-// the client just gets "Server error" + the request id. Internal details
-// (table names, SQL, file paths, stack traces) help attackers, so they never leave the server.
-// eslint-disable-next-line no-unused-vars
+
 function errorHandler(err, req, res, next) {
     let status = err.status || err.statusCode || 500;
     let msg;
