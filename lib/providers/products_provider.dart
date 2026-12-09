@@ -1,47 +1,39 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/product.dart';
-import '../services/api_client.dart';
+import '../services/product_service.dart';
 import 'auth_provider.dart';
 
+/// Pharmacien : la liste des produits, avec ajouter / modifier / supprimer.
 class ProductsNotifier extends AsyncNotifier<List<Product>> {
-  String? get _token => ref.read(authProvider)?.token;
-
   @override
-  Future<List<Product>> build() => _fetch();
-
-  Future<List<Product>> _fetch() async {
-    final data =
-        await ApiClient.instance.request('GET', '/api/products', token: _token);
-    return (data as List)
-        .map((e) => Product.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
+  Future<List<Product>> build() {
+    ref.watch(authProvider); // autre utilisateur -> on recharge
+    return ProductService.getAll();
   }
 
-  Future<void> refresh() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(_fetch);
+  /// Recharge la liste depuis le serveur.
+  void refresh() {
+    ref.invalidateSelf();
   }
 
-  // The following throw ApiException -> UI shows the message.
-  Future<void> add(Product p) async {
-    await ApiClient.instance
-        .request('POST', '/api/products', body: p.toJson(), token: _token);
-    state = AsyncData(await _fetch());
+  Future<void> add(Product product) async {
+    await ProductService.create(product);
+    refresh();
   }
 
-  Future<void> edit(int id, Product p) async {
-    await ApiClient.instance.request('PUT', '/api/products/$id',
-        body: p.toJson(), token: _token);
-    state = AsyncData(await _fetch());
+  Future<void> edit(int id, Product product) async {
+    await ProductService.update(id, product);
+    refresh();
   }
 
   Future<void> remove(int id) async {
-    await ApiClient.instance
-        .request('DELETE', '/api/products/$id', token: _token);
-    state = AsyncData(await _fetch());
+    await ProductService.delete(id);
+    refresh();
   }
 }
 
 final productsProvider =
-    AsyncNotifierProvider<ProductsNotifier, List<Product>>(ProductsNotifier.new);
+    AsyncNotifierProvider<ProductsNotifier, List<Product>>(() {
+  return ProductsNotifier();
+});

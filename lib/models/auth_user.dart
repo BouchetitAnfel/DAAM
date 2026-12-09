@@ -1,10 +1,11 @@
+/// L'utilisateur connecté, tel que le serveur le renvoie après la connexion.
 class AuthUser {
   final int id;
   final String name;
-  final String role; // 'pharmacist' | 'client'
+  final String role; // 'pharmacist' ou 'client'
   final String token;
 
-  const AuthUser({
+  AuthUser({
     required this.id,
     required this.name,
     required this.role,
@@ -13,10 +14,12 @@ class AuthUser {
 
   bool get isPharmacist => role == 'pharmacist';
 
-  factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
-        id: int.parse(j['id'].toString()),
-        name: j['name'].toString(),
-        role: j['role'].toString(),
-        token: j['token'].toString(),
-      );
+  factory AuthUser.fromJson(Map<String, dynamic> json) {
+    return AuthUser(
+      id: int.parse(json['id'].toString()),
+      name: json['name'].toString(),
+      role: json['role'].toString(),
+      token: json['token'].toString(),
+    );
+  }
 }
